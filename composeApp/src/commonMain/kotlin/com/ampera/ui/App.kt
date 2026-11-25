@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private enum class Aba(val rotulo: String, val icone: ImageVector) {
+    PAINEL("Painel", Icons.Filled.Home),
     CASA("Casa", Icons.Filled.LocationOn),
     ENERGIA("Energia", Raio),
     CONTA("Conta", Icons.Filled.AccountCircle),
@@ -205,6 +207,7 @@ private fun CampoLogin(rotulo: String, valor: String, senha: Boolean = false, on
 
 @Composable
 private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
+    val painel = remember { PainelViewModel(api) }
     val crud = remember { CrudViewModel(api) }
     val secoes = remember {
         mapOf(
@@ -213,7 +216,7 @@ private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
             Aba.CONTA to recursosConta(api),
         )
     }
-    var aba by remember { mutableStateOf(Aba.CASA) }
+    var aba by remember { mutableStateOf(Aba.PAINEL) }
     val escolhidos = remember { mutableStateOf(secoes.mapValues { it.value.first() }) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largo = maxWidth >= 840.dp
@@ -221,12 +224,16 @@ private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
             if (largo) Trilho(aba, aoSair) { aba = it }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    val opcoes = secoes.getValue(aba)
-                    val atual = escolhidos.value.getValue(aba)
-                    Column(Modifier.fillMaxSize()) {
-                        if (!largo) TextButton(onClick = aoSair) { Text("Sair") }
-                        SeletorRecurso(opcoes, atual.titulo) { escolhidos.value = escolhidos.value + (aba to it) }
-                        CrudTela(crud, atual, largo)
+                    when (aba) {
+                        Aba.PAINEL -> PainelTela(painel, largo, if (largo) null else aoSair)
+                        else -> {
+                            val opcoes = secoes.getValue(aba)
+                            val atual = escolhidos.value.getValue(aba)
+                            Column(Modifier.fillMaxSize()) {
+                                SeletorRecurso(opcoes, atual.titulo) { escolhidos.value = escolhidos.value + (aba to it) }
+                                CrudTela(crud, atual, largo)
+                            }
+                        }
                     }
                 }
                 if (!largo) Barra(aba) { aba = it }

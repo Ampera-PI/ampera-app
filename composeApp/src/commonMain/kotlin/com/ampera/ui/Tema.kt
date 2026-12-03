@@ -24,18 +24,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Fundo = Color(0xFF0E1116)
-val Cartao = Color(0xFF171C24)
-val CartaoAlto = Color(0xFF1E2633)
-val Verde = Color(0xFF23C48E)
-val VerdeEscuro = Color(0xFF04281C)
-val Texto = Color(0xFFF4F7FB)
-val TextoSuave = Color(0xFF93A0B5)
-val Perigo = Color(0xFFFF5A5A)
-val Aviso = Color(0xFFFFB020)
-val Linha = Color(0xFF2C3544)
-val Azul = Color(0xFF4CC9F0)
-val Roxo = Color(0xFFA78BFA)
+val Fundo = Color(0xFF0C0D0F)
+val Cartao = Color(0xFF141518)
+val CartaoAlto = Color(0xFF1C1E22)
+val Verde = Color(0xFFB6F2C4)
+val VerdeEscuro = Color(0xFF102117)
+val TextoNoVerde = Color(0xFF111111)
+val Texto = Color(0xFFEDEFF2)
+val TextoSuave = Color(0xFFC8CDD6)
+val Perigo = Color(0xFFFF8D8D)
+val Aviso = Color(0xFFE7C27A)
+val Linha = Color(0xFF2A2D33)
+val Azul = Color(0xFFD0D4DC)
+val Roxo = Color(0xFFD0D4DC)
 
 private val Cores = darkColorScheme(
     primary = Verde,
@@ -66,12 +67,12 @@ private val Tipos = Typography(
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Texto),
     bodyLarge = TextStyle(fontSize = 15.sp, color = Texto),
     bodyMedium = TextStyle(fontSize = 14.sp, color = Texto),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextoSuave, letterSpacing = 0.6.sp),
+    labelLarge = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = TextoSuave),
 )
 
-val FormaCartao = RoundedCornerShape(20.dp)
-val FormaCampo = RoundedCornerShape(14.dp)
+val FormaCartao = RoundedCornerShape(8.dp)
+val FormaCampo = RoundedCornerShape(8.dp)
 
 @Composable
 fun AmperaTheme(conteudo: @Composable () -> Unit) {
@@ -79,7 +80,7 @@ fun AmperaTheme(conteudo: @Composable () -> Unit) {
 }
 
 fun Modifier.cartao(cor: Color = Cartao): Modifier =
-    background(cor, FormaCartao).border(1.dp, Linha.copy(alpha = 0.6f), FormaCartao)
+    background(cor, FormaCartao).border(1.dp, Linha, FormaCartao)
 
 @Composable
 fun coresDeCampo() = OutlinedTextFieldDefaults.colors(

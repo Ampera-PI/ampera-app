@@ -24,9 +24,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -68,6 +74,7 @@ private enum class Aba(val rotulo: String, val icone: ImageVector) {
     PAINEL("Painel", Icons.Filled.Home),
     CASA("Casa", Icons.Filled.LocationOn),
     ENERGIA("Energia", Raio),
+    ALERTAS("Alertas", Icons.Filled.Warning),
     CONTA("Conta", Icons.Filled.AccountCircle),
 }
 
@@ -145,9 +152,7 @@ fun App() {
 private fun LoginTela(modelo: LoginViewModel) {
     val estado by modelo.estado.collectAsState()
     Box(
-        Modifier.fillMaxSize().background(
-            Brush.radialGradient(listOf(Verde.copy(alpha = 0.16f), Fundo), radius = 900f),
-        ),
+        Modifier.fillMaxSize().background(Fundo),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -156,8 +161,8 @@ private fun LoginTela(modelo: LoginViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(48.dp).background(Verde, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Raio, contentDescription = null, tint = VerdeEscuro, modifier = Modifier.size(28.dp))
+                Box(Modifier.size(36.dp).background(Verde, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Raio, contentDescription = null, tint = VerdeEscuro, modifier = Modifier.size(20.dp))
                 }
                 Column {
                     Text("Ampéra", style = MaterialTheme.typography.headlineLarge)
@@ -181,11 +186,14 @@ private fun LoginTela(modelo: LoginViewModel) {
                 if (estado.ocupado) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = VerdeEscuro, strokeWidth = 2.dp)
                 } else {
-                    Text(if (estado.cadastro) "Criar conta" else "Entrar", style = MaterialTheme.typography.labelLarge)
+                    Text(if (estado.cadastro) "Criar conta" else "Entrar", color = TextoNoVerde)
                 }
             }
-            TextButton(onClick = { modelo.aoIntent(LoginIntent.Alternar) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (estado.cadastro) "Já tenho conta" else "Criar uma conta", color = TextoSuave)
+            TextButton(
+                onClick = { modelo.aoIntent(LoginIntent.Alternar) },
+                modifier = Modifier.align(Alignment.CenterHorizontally).pointerHoverIcon(PointerIcon.Hand),
+            ) {
+                Text(if (estado.cadastro) "Já tenho conta" else "Criar uma conta", color = Texto)
             }
         }
     }
@@ -193,12 +201,26 @@ private fun LoginTela(modelo: LoginViewModel) {
 
 @Composable
 private fun CampoLogin(rotulo: String, valor: String, senha: Boolean = false, onChange: (String) -> Unit) {
+    var visivel by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = valor,
         onValueChange = onChange,
         label = { Text(rotulo) },
         singleLine = true,
-        visualTransformation = if (senha) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (senha && !visivel) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (senha) {
+            {
+                IconButton(onClick = { visivel = !visivel }) {
+                    Icon(
+                        if (visivel) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (visivel) "Ocultar senha" else "Mostrar senha",
+                        tint = TextoSuave,
+                    )
+                }
+            }
+        } else {
+            null
+        },
         modifier = Modifier.fillMaxWidth(),
         shape = FormaCampo,
         colors = coresDeCampo(),
@@ -213,6 +235,7 @@ private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
         mapOf(
             Aba.CASA to recursosCasa(api),
             Aba.ENERGIA to recursosEnergia(api),
+            Aba.ALERTAS to recursosAlertas(api),
             Aba.CONTA to recursosConta(api),
         )
     }
@@ -244,37 +267,37 @@ private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
 
 @Composable
 private fun Trilho(aba: Aba, aoSair: () -> Unit, onAba: (Aba) -> Unit) {
-    Column(
-        Modifier.width(232.dp).fillMaxHeight().background(Cartao).padding(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+        Column(
+            Modifier.width(220.dp).fillMaxHeight().background(Cartao).padding(horizontal = 12.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
         Row(
-            Modifier.padding(start = 8.dp, bottom = 24.dp),
+            Modifier.padding(start = 10.dp, bottom = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(34.dp).background(Verde, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Icon(Raio, contentDescription = null, tint = VerdeEscuro, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(22.dp).background(Verde, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                Icon(Raio, contentDescription = null, tint = VerdeEscuro, modifier = Modifier.size(14.dp))
             }
-            Text("Ampéra", style = MaterialTheme.typography.titleLarge)
+            Text("Ampéra", style = MaterialTheme.typography.titleMedium)
         }
         Aba.entries.forEach { item ->
             val ativo = item == aba
             Row(
                 Modifier.fillMaxWidth()
-                    .background(if (ativo) Verde.copy(alpha = 0.14f) else Cartao, RoundedCornerShape(12.dp))
+                    .background(if (ativo) CartaoAlto else Cartao, RoundedCornerShape(8.dp))
                     .clickable { onAba(item) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(item.icone, contentDescription = null, tint = if (ativo) Verde else TextoSuave, modifier = Modifier.size(20.dp))
-                Text(item.rotulo, color = if (ativo) Verde else Texto, style = MaterialTheme.typography.labelLarge)
+                Icon(item.icone, contentDescription = null, tint = if (ativo) Texto else TextoSuave, modifier = Modifier.size(18.dp))
+                Text(item.rotulo, color = if (ativo) Texto else TextoSuave, style = MaterialTheme.typography.labelLarge)
             }
         }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = aoSair).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clickable(onClick = aoSair).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

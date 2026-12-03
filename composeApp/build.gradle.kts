@@ -37,6 +37,7 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(libs.material.icons.core)
+            implementation(libs.material.icons.extended)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)

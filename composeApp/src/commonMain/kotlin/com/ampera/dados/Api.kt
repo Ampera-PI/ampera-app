@@ -84,6 +84,9 @@ class AmperaApi(
     override suspend fun criarAlerta(form: AlertaForm): Alerta = post("/api/alertas", form)
     override suspend fun atualizarAlerta(id: Long, form: AlertaForm): Alerta = put("/api/alertas/$id", form)
     override suspend fun excluirAlerta(id: Long) = delete("/api/alertas/$id")
+    override suspend fun fecharAlerta(id: Long) {
+        tratar { http.post("$base/api/alertas/$id/fechar") }
+    }
 
     override suspend fun listarMetas(): List<MetaConsumo> = get("/api/metas-consumo")
     override suspend fun criarMeta(form: MetaConsumoForm): MetaConsumo = post("/api/metas-consumo", form)

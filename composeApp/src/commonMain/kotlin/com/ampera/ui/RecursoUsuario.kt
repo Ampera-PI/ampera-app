@@ -4,8 +4,9 @@ import com.ampera.dados.AmperaRepositorio
 import com.ampera.dados.UsuarioForm
 
 internal fun recursoUsuario(repo: AmperaRepositorio) = recurso(
-    titulo = "Usuários",
-    singular = "Usuário",
+    titulo = "Minha conta",
+    singular = "Conta",
+    permiteCriar = false,
     formulario = { c, e, m -> FormularioUsuario(c, e, m) },
     campos = {
         listOf(

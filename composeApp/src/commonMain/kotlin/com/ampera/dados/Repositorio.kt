@@ -45,6 +45,7 @@ interface AmperaRepositorio : AutenticacaoRepositorio {
     suspend fun criarAlerta(form: AlertaForm): Alerta
     suspend fun atualizarAlerta(id: Long, form: AlertaForm): Alerta
     suspend fun excluirAlerta(id: Long)
+    suspend fun fecharAlerta(id: Long)
 
     suspend fun listarMetas(): List<MetaConsumo>
     suspend fun criarMeta(form: MetaConsumoForm): MetaConsumo

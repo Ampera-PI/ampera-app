@@ -1,5 +1,6 @@
 package com.ampera.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +75,7 @@ data class PainelEstado(
     val energia: Double = 0.0,
     val custo: Double = 0.0,
     val serie: List<Float> = emptyList(),
-    val alertas: List<String> = emptyList(),
+    val alertas: List<AvisoDoPainel> = emptyList(),
     val metaConsumo: Double = 0.0,
     val metaLimite: Double = 0.0,
     val carregando: Boolean = true,
@@ -81,8 +84,11 @@ data class PainelEstado(
     val aoVivo: Boolean get() = segundosDesdeLeitura != null && segundosDesdeLeitura < 15
 }
 
+data class AvisoDoPainel(val id: Long, val mensagem: String)
+
 sealed interface PainelIntent {
     data object Atualizar : PainelIntent
+    data class FecharAlerta(val id: Long) : PainelIntent
 }
 
 class PainelViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
@@ -92,6 +98,10 @@ class PainelViewModel(private val repositorio: AmperaRepositorio) : ViewModel() 
     fun aoIntent(intent: PainelIntent) {
         when (intent) {
             PainelIntent.Atualizar -> viewModelScope.launch { atualizar() }
+            is PainelIntent.FecharAlerta -> viewModelScope.launch {
+                runCatching { repositorio.fecharAlerta(intent.id) }
+                atualizar()
+            }
         }
     }
 
@@ -102,18 +112,20 @@ class PainelViewModel(private val repositorio: AmperaRepositorio) : ViewModel() 
             val ultima = medicoes.lastOrNull()
             val alertas = repositorio.listarAlertas().filter { it.disparado && it.ativo }
             val meta = repositorio.listarMetas().firstOrNull()
+            val potencias = medicoes.map { it.potencia }
+            val correntes = medicoes.map { it.corrente }
             _estado.update {
                 it.copy(
                     dispositivo = dispositivo?.nome ?: "Nenhum dispositivo",
                     codigoMqtt = dispositivo?.codigoMqtt.orEmpty(),
                     segundosDesdeLeitura = ultima?.let { medicao -> segundosDesde(medicao.instante) },
                     tensao = ultima?.tensao ?: 0.0,
-                    corrente = ultima?.corrente ?: 0.0,
-                    potencia = ultima?.potencia ?: 0.0,
+                    corrente = leituraEstavel(correntes, 0.02),
+                    potencia = leituraEstavel(potencias, 1.0),
                     energia = ultima?.energiaKwh ?: 0.0,
                     custo = ultima?.custo ?: 0.0,
-                    serie = medicoes.takeLast(30).map { medicao -> medicao.potencia.toFloat() },
-                    alertas = alertas.map { alerta -> alerta.mensagem },
+                    serie = semQuedasIsoladas(medicoes.takeLast(30).map { medicao -> medicao.potencia.toFloat() }),
+                    alertas = alertas.map { alerta -> AvisoDoPainel(alerta.id, alerta.mensagem) },
                     metaConsumo = meta?.consumoKwh ?: 0.0,
                     metaLimite = meta?.limiteKwh ?: 0.0,
                     carregando = false,
@@ -134,7 +146,7 @@ fun PainelTela(modelo: PainelViewModel, largo: Boolean, aoSair: (() -> Unit)?) {
     LaunchedEffect(modelo) {
         while (true) {
             modelo.aoIntent(PainelIntent.Atualizar)
-            delay(3_000)
+            delay(1_000)
         }
     }
     Column(
@@ -142,19 +154,21 @@ fun PainelTela(modelo: PainelViewModel, largo: Boolean, aoSair: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Cabecalho(estado, aoSair) { modelo.aoIntent(PainelIntent.Atualizar) }
-        estado.alertas.forEach { FaixaAlerta(it) }
+        estado.alertas.forEach { aviso ->
+            FaixaAlerta(aviso.mensagem) { modelo.aoIntent(PainelIntent.FecharAlerta(aviso.id)) }
+        }
         estado.erro?.let { FaixaAlerta(it, Aviso) }
         if (largo) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 MedidorPotencia(estado.potencia, estado.custo, Modifier.weight(1f).height(300.dp))
                 Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Metrica("TENSÃO", estado.tensao, 1, "V", Raio, Azul, Modifier.weight(1f))
-                        Metrica("CORRENTE", estado.corrente, 3, "A", Icons.Filled.Refresh, Roxo, Modifier.weight(1f))
+                        Metrica("Tensão", estado.tensao, 1, "V", Raio, Azul, Modifier.weight(1f))
+                        Metrica("Corrente", estado.corrente, 3, "A", Icons.Filled.Refresh, Roxo, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Metrica("ENERGIA", estado.energia, 4, "kWh", Icons.Filled.Star, Aviso, Modifier.weight(1f))
-                        Metrica("CUSTO", estado.custo, 2, "R$", Icons.Filled.ThumbUp, Verde, Modifier.weight(1f), prefixo = true)
+                        Metrica("Energia", estado.energia, 4, "kWh", Icons.Filled.Star, Aviso, Modifier.weight(1f))
+                        Metrica("Custo", estado.custo, 2, "R$", Icons.Filled.ThumbUp, Verde, Modifier.weight(1f), prefixo = true)
                     }
                 }
             }
@@ -165,12 +179,12 @@ fun PainelTela(modelo: PainelViewModel, largo: Boolean, aoSair: (() -> Unit)?) {
         } else {
             MedidorPotencia(estado.potencia, estado.custo, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metrica("TENSÃO", estado.tensao, 1, "V", Raio, Azul, Modifier.weight(1f))
-                Metrica("CORRENTE", estado.corrente, 3, "A", Icons.Filled.Refresh, Roxo, Modifier.weight(1f))
+                Metrica("Tensão", estado.tensao, 1, "V", Raio, Azul, Modifier.weight(1f))
+                Metrica("Corrente", estado.corrente, 3, "A", Icons.Filled.Refresh, Roxo, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metrica("ENERGIA", estado.energia, 4, "kWh", Icons.Filled.Star, Aviso, Modifier.weight(1f))
-                Metrica("CUSTO", estado.custo, 2, "R$", Icons.Filled.ThumbUp, Verde, Modifier.weight(1f), prefixo = true)
+                Metrica("Energia", estado.energia, 4, "kWh", Icons.Filled.Star, Aviso, Modifier.weight(1f))
+                Metrica("Custo", estado.custo, 2, "R$", Icons.Filled.ThumbUp, Verde, Modifier.weight(1f), prefixo = true)
             }
             GraficoPotencia(estado.serie, Modifier.fillMaxWidth())
             CartaoMeta(estado.metaConsumo, estado.metaLimite, Modifier.fillMaxWidth())
@@ -232,22 +246,27 @@ private fun PontoPulsante(ativo: Boolean) {
 }
 
 @Composable
-private fun FaixaAlerta(mensagem: String, cor: Color = Perigo) {
+private fun FaixaAlerta(mensagem: String, cor: Color = Perigo, aoFechar: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().background(cor.copy(alpha = 0.12f), FormaCartao).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().background(cor.copy(alpha = 0.12f), FormaCartao).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(Icons.Filled.Warning, contentDescription = null, tint = cor)
-        Text(mensagem, color = cor, style = MaterialTheme.typography.titleMedium)
+        Text(mensagem, color = cor, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (aoFechar != null) {
+            IconButton(onClick = aoFechar) {
+                Icon(Icons.Filled.Close, contentDescription = "Fechar alerta", tint = cor)
+            }
+        }
     }
 }
 
 @Composable
 private fun MedidorPotencia(potencia: Double, custo: Double, modifier: Modifier) {
     val maximo = 2000.0
-    val fracao by animateFloatAsState((potencia / maximo).toFloat().coerceIn(0f, 1f), tween(700))
-    val valor by animateFloatAsState(potencia.toFloat(), tween(700))
+    val fracao by animateFloatAsState((potencia / maximo).toFloat().coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing))
+    val valor by animateFloatAsState(potencia.toFloat(), tween(900, easing = FastOutSlowInEasing))
     val cor = when {
         fracao > 0.85f -> Perigo
         fracao > 0.6f -> Aviso
@@ -255,7 +274,7 @@ private fun MedidorPotencia(potencia: Double, custo: Double, modifier: Modifier)
     }
     Column(modifier.cartao().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("POTÊNCIA", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            Text("Potência", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
             Text("máx. ${numero(maximo, 0)} W", style = MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.weight(1f))
@@ -287,12 +306,9 @@ private fun Metrica(
     modifier: Modifier = Modifier,
     prefixo: Boolean = false,
 ) {
-    val animado by animateFloatAsState(valor.toFloat(), tween(700))
+    val animado by animateFloatAsState(valor.toFloat(), tween(900, easing = FastOutSlowInEasing))
     Column(modifier.cartao().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SeloIcone(icone, cor, 32.dp)
-            Text(rotulo, style = MaterialTheme.typography.labelMedium)
-        }
+        Text(rotulo, style = MaterialTheme.typography.labelMedium, color = cor)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (prefixo) Text(unidade, color = TextoSuave, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
             Text(numero(animado.toDouble(), casas), style = MaterialTheme.typography.headlineMedium, color = Texto, maxLines = 1)
@@ -303,11 +319,13 @@ private fun Metrica(
 
 @Composable
 private fun GraficoPotencia(serie: List<Float>, modifier: Modifier) {
+    val ponta by animateFloatAsState(serie.lastOrNull() ?: 0f, tween(700, easing = FastOutSlowInEasing))
+    val desenhada = if (serie.size < 2) serie else serie.dropLast(1) + ponta
     Column(modifier.cartao().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Potência recente", style = MaterialTheme.typography.titleMedium)
-                Text("últimas ${serie.size} leituras", style = MaterialTheme.typography.labelMedium)
+                Text("atualiza a cada segundo", style = MaterialTheme.typography.labelMedium)
             }
             if (serie.isNotEmpty()) {
                 Text("pico ${numero((serie.maxOrNull() ?: 0f).toDouble(), 0)} W", color = Verde, style = MaterialTheme.typography.labelLarge)
@@ -319,11 +337,11 @@ private fun GraficoPotencia(serie: List<Float>, modifier: Modifier) {
                 val y = size.height * i / grade
                 drawLine(Linha.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
             }
-            if (serie.size < 2) return@Canvas
-            val maior = (serie.maxOrNull() ?: 1f).coerceAtLeast(1f) * 1.15f
-            val passo = size.width / serie.lastIndex
+            if (desenhada.size < 2) return@Canvas
+            val maior = (desenhada.maxOrNull() ?: 1f).coerceAtLeast(1f) * 1.2f
+            val passo = size.width / desenhada.lastIndex
             val linha = Path()
-            serie.forEachIndexed { indice, valor ->
+            desenhada.forEachIndexed { indice, valor ->
                 val x = passo * indice
                 val y = size.height - (valor / maior) * size.height
                 if (indice == 0) linha.moveTo(x, y) else linha.lineTo(x, y)
@@ -334,9 +352,9 @@ private fun GraficoPotencia(serie: List<Float>, modifier: Modifier) {
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(area, Brush.verticalGradient(listOf(Verde.copy(alpha = 0.35f), Color.Transparent)))
-            drawPath(linha, Verde, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            val ultimoY = size.height - (serie.last() / maior) * size.height
+            drawPath(area, Brush.verticalGradient(listOf(Verde.copy(alpha = 0.28f), Color.Transparent)))
+            drawPath(linha, Verde, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter))
+            val ultimoY = size.height - (desenhada.last() / maior) * size.height
             drawCircle(Verde, 5.dp.toPx(), Offset(size.width, ultimoY))
             drawCircle(Fundo, 2.5.dp.toPx(), Offset(size.width, ultimoY))
         }
@@ -345,7 +363,7 @@ private fun GraficoPotencia(serie: List<Float>, modifier: Modifier) {
 
 @Composable
 private fun CartaoMeta(consumo: Double, limite: Double, modifier: Modifier) {
-    val fracao by animateFloatAsState(if (limite <= 0.0) 0f else (consumo / limite).toFloat().coerceIn(0f, 1f), tween(700))
+    val fracao by animateFloatAsState(if (limite <= 0.0) 0f else (consumo / limite).toFloat().coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing))
     val cor = when {
         fracao > 0.9f -> Perigo
         fracao > 0.7f -> Aviso
@@ -367,6 +385,19 @@ private fun CartaoMeta(consumo: Double, limite: Double, modifier: Modifier) {
             drawRoundRect(cor, size = Size(size.width * fracao.coerceAtLeast(0.02f), size.height), cornerRadius = raio)
         }
         Text("${numero(fracao * 100.0, 1)}% do período", color = cor, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+private fun leituraEstavel(valores: List<Double>, piso: Double): Double {
+    val uteis = valores.takeLast(20).filter { it >= piso }
+    return if (uteis.isEmpty()) 0.0 else uteis.average()
+}
+
+private fun semQuedasIsoladas(valores: List<Float>): List<Float> {
+    var ultimo = valores.firstOrNull { it >= 1f } ?: 0f
+    return valores.map { valor ->
+        if (valor >= 1f) ultimo = valor
+        ultimo
     }
 }
 

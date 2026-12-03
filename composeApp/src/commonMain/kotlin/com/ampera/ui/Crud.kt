@@ -7,6 +7,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,10 +56,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -108,6 +114,7 @@ interface ClienteRecurso {
     val titulo: String
     val singular: String
     val acaoExtra: String?
+    val permiteCriar: Boolean get() = true
     fun campos(catalogo: Catalogo): List<Campo>
 
     @Composable
@@ -259,15 +266,15 @@ fun CrudTela(modelo: CrudViewModel, cliente: ClienteRecurso, largo: Boolean) {
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                Button(
+                if (cliente.permiteCriar) Button(
                     onClick = { modelo.aoIntent(CrudIntent.Novo) },
                     colors = ButtonDefaults.buttonColors(containerColor = Verde, contentColor = VerdeEscuro),
                     shape = FormaCampo,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = TextoNoVerde, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Novo")
+                    Text("Novo", color = TextoNoVerde)
                 }
             }
             if (!estado.formulario) {
@@ -284,10 +291,14 @@ fun CrudTela(modelo: CrudViewModel, cliente: ClienteRecurso, largo: Boolean) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text("Nada por aqui ainda", style = MaterialTheme.typography.titleMedium)
-                    Text("Toque em Novo para cadastrar ${cliente.singular.lowercase()}.", color = TextoSuave)
+                    Text(
+                        if (cliente.permiteCriar) "Toque em Novo para cadastrar ${cliente.singular.lowercase()}."
+                        else "O sistema cria o alerta de cada dispositivo.",
+                        color = TextoSuave,
+                    )
                 }
                 else -> LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -339,18 +350,19 @@ fun CrudTela(modelo: CrudViewModel, cliente: ClienteRecurso, largo: Boolean) {
 
 @Composable
 private fun CartaoItem(item: ItemLista, selecionado: Boolean, aoEditar: () -> Unit, aoExcluir: () -> Unit) {
+    val interacao = remember { MutableInteractionSource() }
+    val hover by interacao.collectIsHoveredAsState()
     Row(
         Modifier.fillMaxWidth()
-            .cartao(if (selecionado) CartaoAlto else Cartao)
-            .clickable(onClick = aoEditar)
-            .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+            .padding(vertical = 4.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(interacao)
+            .cartao(if (selecionado || hover) CartaoAlto else Cartao)
+            .clickable(interactionSource = interacao, indication = null, onClick = aoEditar)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.width(4.dp).height(40.dp).background(if (item.destaque) Perigo else Verde, RoundedCornerShape(2.dp)),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     item.titulo,
@@ -370,10 +382,14 @@ private fun CartaoItem(item: ItemLista, selecionado: Boolean, aoEditar: () -> Un
                     )
                 }
             }
-            Text(item.detalhe, color = TextoSuave, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.detalhe, color = Texto, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = aoEditar) { Icon(Icons.Filled.Edit, contentDescription = "Editar", tint = TextoSuave) }
-        IconButton(onClick = aoExcluir) { Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Perigo.copy(alpha = 0.8f)) }
+        IconButton(onClick = aoEditar, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+            Icon(Icons.Filled.Edit, contentDescription = "Editar", tint = Texto)
+        }
+        IconButton(onClick = aoExcluir, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+            Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Perigo)
+        }
     }
 }
 
@@ -412,7 +428,7 @@ internal fun FormularioBase(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (estado.editandoId == null) "NOVO" else "EDITAR", style = MaterialTheme.typography.labelMedium)
+                Text(if (estado.editandoId == null) "Novo registro" else "Editar", style = MaterialTheme.typography.labelMedium)
                 Text(cliente.singular, style = MaterialTheme.typography.headlineSmall)
             }
             IconButton(onClick = { modelo.aoIntent(CrudIntent.Fechar) }) {
@@ -451,7 +467,7 @@ internal fun FormularioBase(
                 if (estado.salvando) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = VerdeEscuro, strokeWidth = 2.dp)
                 } else {
-                    Text("Gravar")
+                    Text("Gravar", color = TextoNoVerde)
                 }
             }
         }

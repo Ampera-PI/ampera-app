@@ -9,6 +9,7 @@ import kotlin.math.round
 internal fun recurso(
     titulo: String,
     singular: String,
+    permiteCriar: Boolean = true,
     formulario: @Composable (ClienteRecurso, CrudEstado, CrudViewModel) -> Unit,
     acaoExtra: String? = null,
     campos: (Catalogo) -> List<Campo>,
@@ -29,6 +30,7 @@ internal fun recurso(
         override val titulo = titulo
         override val singular = singular
         override val acaoExtra = acaoExtra
+        override val permiteCriar = permiteCriar
         override fun campos(catalogo: Catalogo) = definirCampos(catalogo)
         override fun iniciais(catalogo: Catalogo) = definirIniciais(catalogo)
 

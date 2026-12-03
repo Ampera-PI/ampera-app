@@ -8,6 +8,7 @@ internal val grandezas = listOf("POTENCIA" to "Potência (W)", "TENSAO" to "Tens
 internal fun recursoAlerta(repo: AmperaRepositorio) = recurso(
     titulo = "Alertas",
     singular = "Alerta",
+    permiteCriar = false,
     formulario = { c, e, m -> FormularioAlerta(c, e, m) },
     campos = { catalogo ->
         listOf(

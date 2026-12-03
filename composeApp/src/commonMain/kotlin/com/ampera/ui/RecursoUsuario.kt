@@ -2,6 +2,7 @@ package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
 import com.ampera.dados.UsuarioForm
+import com.ampera.dados.usuario.RepositorioRemoto
 
 internal fun recursoUsuario(repo: AmperaRepositorio) = recurso(
     titulo = "Minha conta",
@@ -20,7 +21,7 @@ internal fun recursoUsuario(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { mapOf("ativo" to "true") },
     listar = {
-        repo.listarUsuarios().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 it.nome,
@@ -45,7 +46,8 @@ internal fun recursoUsuario(repo: AmperaRepositorio) = recurso(
             valores.dataOpcional("dataNascimento"),
             valores.booleano("ativo"),
         )
-        if (id == null) repo.criarUsuario(form) else repo.atualizarUsuario(id, form)
+        val remoto = RepositorioRemoto(repo)
+        if (id == null) remoto.criar(form) else remoto.atualizar(id, form)
     },
-    excluir = { repo.excluirUsuario(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

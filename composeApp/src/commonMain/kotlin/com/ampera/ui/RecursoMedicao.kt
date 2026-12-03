@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.medicao.RepositorioRemoto
 import com.ampera.dados.MedicaoForm
 
 internal fun recursoMedicao(repo: AmperaRepositorio) = recurso(
@@ -20,7 +21,7 @@ internal fun recursoMedicao(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { catalogo -> primeiro("dispositivoId", catalogo.dispositivos) + mapOf("validada" to "true") },
     listar = { catalogo ->
-        repo.listarMedicoes(null, 50).map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 "${numero(it.potencia, 1)} W · ${numero(it.tensao, 1)} V · ${numero(it.corrente, 3)} A",
@@ -48,7 +49,7 @@ internal fun recursoMedicao(repo: AmperaRepositorio) = recurso(
             valores["observacao"]?.trim().orEmpty(),
             valores.booleano("validada"),
         )
-        if (id == null) repo.criarMedicao(form) else repo.atualizarMedicao(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirMedicao(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

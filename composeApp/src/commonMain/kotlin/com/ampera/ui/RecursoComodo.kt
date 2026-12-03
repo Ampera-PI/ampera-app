@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.comodo.RepositorioRemoto
 import com.ampera.dados.ComodoForm
 
 internal fun recursoComodo(repo: AmperaRepositorio) = recurso(
@@ -19,7 +20,7 @@ internal fun recursoComodo(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { catalogo -> primeiro("residenciaId", catalogo.residencias) + mapOf("tipo" to "Outro", "andar" to "0", "ativo" to "true") },
     listar = { catalogo ->
-        repo.listarComodos().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 it.nome,
@@ -45,7 +46,7 @@ internal fun recursoComodo(repo: AmperaRepositorio) = recurso(
             valores.numero("areaM2"),
             valores.booleano("ativo"),
         )
-        if (id == null) repo.criarComodo(form) else repo.atualizarComodo(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirComodo(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

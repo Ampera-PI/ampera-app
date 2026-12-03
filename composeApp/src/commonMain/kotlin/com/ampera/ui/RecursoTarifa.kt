@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.tarifa.RepositorioRemoto
 import com.ampera.dados.TarifaForm
 
 internal val bandeiras = listOf("VERDE" to "Verde", "AMARELA" to "Amarela", "VERMELHA" to "Vermelha")
@@ -24,7 +25,7 @@ internal fun recursoTarifa(repo: AmperaRepositorio) = recurso(
         primeiro("residenciaId", catalogo.residencias) + mapOf("vigenciaInicio" to hoje(), "bandeira" to "VERDE", "ativa" to "true")
     },
     listar = { catalogo ->
-        repo.listarTarifas().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 "R$ ${numero(it.valorKwh, 4)} / kWh",
@@ -56,7 +57,7 @@ internal fun recursoTarifa(repo: AmperaRepositorio) = recurso(
             valores.texto("bandeira", "Bandeira"),
             valores.booleano("ativa"),
         )
-        if (id == null) repo.criarTarifa(form) else repo.atualizarTarifa(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirTarifa(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

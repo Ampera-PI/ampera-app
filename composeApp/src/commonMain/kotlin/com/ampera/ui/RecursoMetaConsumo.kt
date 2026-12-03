@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.meta.RepositorioRemoto
 import com.ampera.dados.MetaConsumoForm
 
 internal fun recursoMeta(repo: AmperaRepositorio) = recurso(
@@ -19,7 +20,7 @@ internal fun recursoMeta(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { catalogo -> primeiro("residenciaId", catalogo.residencias) + mapOf("inicio" to hoje(), "ativa" to "true") },
     listar = { catalogo ->
-        repo.listarMetas().map {
+        RepositorioRemoto(repo).listar().map {
             val uso = if (it.limiteKwh > 0) it.consumoKwh / it.limiteKwh * 100 else 0.0
             ItemLista(
                 it.id,
@@ -47,7 +48,7 @@ internal fun recursoMeta(repo: AmperaRepositorio) = recurso(
             valores.texto("titulo", "Título"),
             valores.booleano("ativa"),
         )
-        if (id == null) repo.criarMeta(form) else repo.atualizarMeta(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirMeta(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

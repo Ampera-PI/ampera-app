@@ -34,11 +34,12 @@ class AmperaApi(
     }
 
     override suspend fun login(email: String, senha: String): LoginResposta = tratar {
-        http.post("$base/api/auth/signin") { setBody(LoginPedido(email, senha)) }.body()
+        http.post("$base/login") { setBody(LoginPedido(email, senha)) }.body()
     }
 
     override suspend fun registrar(form: UsuarioForm): Usuario = tratar {
-        http.post("$base/api/auth/signup") { setBody(form) }.body()
+        http.post("$base/register") { setBody(form) }.body<LoginResposta>()
+        Usuario(id = 0, nome = form.nome, email = form.email, telefone = form.telefone, dataNascimento = form.dataNascimento, ativo = form.ativo)
     }
 
     override suspend fun listarUsuarios(): List<Usuario> = get("/api/usuarios")

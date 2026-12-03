@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.relatorio.RepositorioRemoto
 import com.ampera.dados.GerarRelatorioForm
 import com.ampera.dados.RelatorioForm
 
@@ -24,7 +25,7 @@ internal fun recursoRelatorio(repo: AmperaRepositorio) = recurso(
         primeiro("residenciaId", catalogo.residencias) + mapOf("titulo" to "Relatório mensal", "inicio" to inicioDoMes(), "fim" to hoje())
     },
     listar = { catalogo ->
-        repo.listarRelatorios().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 it.titulo,
@@ -52,9 +53,9 @@ internal fun recursoRelatorio(repo: AmperaRepositorio) = recurso(
             valores.numero("previsaoKwh"),
             valores.texto("titulo", "Título"),
         )
-        if (id == null) repo.criarRelatorio(form) else repo.atualizarRelatorio(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirRelatorio(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
     extra = { valores ->
         repo.gerarRelatorio(
             GerarRelatorioForm(

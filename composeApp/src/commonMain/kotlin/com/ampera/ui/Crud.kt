@@ -154,6 +154,7 @@ sealed interface CrudIntent {
 }
 
 class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
+    private val estadosDaEntidade = EstadosDaEntidade(repositorio)
     private val _estado = MutableStateFlow(CrudEstado())
     val estado: StateFlow<CrudEstado> = _estado
     private var cliente: ClienteRecurso? = null
@@ -173,7 +174,10 @@ class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
             }
             is CrudIntent.Alterar -> _estado.update { it.copy(valores = it.valores + (intent.chave to intent.valor)) }
             CrudIntent.Salvar -> executar("Registro salvo") { atual, estado -> atual.salvar(estado.editandoId, estado.valores) }
-            CrudIntent.Limpar -> _estado.update { it.copy(valores = camposLimpos(it), erro = null, aviso = null) }
+            CrudIntent.Limpar -> {
+                estadosDaEntidade.limpar(cliente?.titulo)
+                _estado.update { it.copy(valores = camposLimpos(it), erro = null, aviso = null) }
+            }
             CrudIntent.Extra -> executar("Relatório gerado com previsão") { atual, estado -> atual.extra(estado.valores) }
             is CrudIntent.PedirExclusao -> _estado.update { it.copy(confirmarExclusao = intent.item) }
             CrudIntent.ConfirmarExclusao -> excluir()
@@ -205,6 +209,7 @@ class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
                 val itens = atual.listar(catalogo)
                 if (cliente === atual) {
                     _estado.update { it.copy(itens = itens, catalogo = catalogo, carregando = false) }
+                    estadosDaEntidade.carregar(atual.titulo)
                 }
             } catch (erro: ErroAmpera) {
                 _estado.update { it.copy(carregando = false, erro = erro.message) }

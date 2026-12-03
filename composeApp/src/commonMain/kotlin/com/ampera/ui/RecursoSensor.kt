@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.sensor.RepositorioRemoto
 import com.ampera.dados.SensorForm
 
 internal val tiposSensor = listOf("TENSAO" to "Tensão", "CORRENTE" to "Corrente")
@@ -24,7 +25,7 @@ internal fun recursoSensor(repo: AmperaRepositorio) = recurso(
         primeiro("dispositivoId", catalogo.dispositivos) + mapOf("tipo" to "TENSAO", "unidade" to "V", "ativo" to "true")
     },
     listar = { catalogo ->
-        repo.listarSensores().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 tiposSensor.toMap()[it.tipo] ?: it.tipo,
@@ -52,7 +53,7 @@ internal fun recursoSensor(repo: AmperaRepositorio) = recurso(
             valores.dataOpcional("calibradoEm"),
             valores.booleano("ativo"),
         )
-        if (id == null) repo.criarSensor(form) else repo.atualizarSensor(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirSensor(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

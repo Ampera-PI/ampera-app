@@ -82,6 +82,7 @@ data class LoginEstado(
     val email: String = "demo@ampera.local",
     val senha: String = "demo123",
     val nome: String = "",
+    val confirmacao: String = "",
     val cadastro: Boolean = false,
     val erro: String? = null,
     val ocupado: Boolean = false,
@@ -91,6 +92,7 @@ sealed interface LoginIntent {
     data class Email(val valor: String) : LoginIntent
     data class Senha(val valor: String) : LoginIntent
     data class Nome(val valor: String) : LoginIntent
+    data class Confirmacao(val valor: String) : LoginIntent
     data object Alternar : LoginIntent
     data object Enviar : LoginIntent
 }
@@ -107,6 +109,7 @@ class LoginViewModel(
             is LoginIntent.Email -> _estado.update { it.copy(email = intent.valor) }
             is LoginIntent.Senha -> _estado.update { it.copy(senha = intent.valor) }
             is LoginIntent.Nome -> _estado.update { it.copy(nome = intent.valor) }
+            is LoginIntent.Confirmacao -> _estado.update { it.copy(confirmacao = intent.valor) }
             LoginIntent.Alternar -> _estado.update { it.copy(cadastro = !it.cadastro, erro = null) }
             LoginIntent.Enviar -> enviar()
         }
@@ -119,6 +122,10 @@ class LoginViewModel(
             _estado.update { it.copy(ocupado = true, erro = null) }
             try {
                 if (atual.cadastro) {
+                    if (atual.senha != atual.confirmacao) {
+                        _estado.update { it.copy(ocupado = false, erro = "A confirmação da senha não confere") }
+                        return@launch
+                    }
                     autenticacao.registrar(UsuarioForm(atual.nome.ifBlank { "Novo usuário" }, atual.email.trim(), atual.senha))
                 }
                 sessao.iniciar(autenticacao.login(atual.email.trim(), atual.senha).token)
@@ -175,6 +182,9 @@ private fun LoginTela(modelo: LoginViewModel) {
             }
             CampoLogin("E-mail", estado.email) { modelo.aoIntent(LoginIntent.Email(it)) }
             CampoLogin("Senha", estado.senha, senha = true) { modelo.aoIntent(LoginIntent.Senha(it)) }
+            AnimatedVisibility(estado.cadastro) {
+                CampoLogin("Confirmar senha", estado.confirmacao, senha = true) { modelo.aoIntent(LoginIntent.Confirmacao(it)) }
+            }
             estado.erro?.let { Text(it, color = Perigo, style = MaterialTheme.typography.bodyMedium) }
             Button(
                 onClick = { modelo.aoIntent(LoginIntent.Enviar) },
@@ -186,14 +196,14 @@ private fun LoginTela(modelo: LoginViewModel) {
                 if (estado.ocupado) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = VerdeEscuro, strokeWidth = 2.dp)
                 } else {
-                    Text(if (estado.cadastro) "Criar conta" else "Entrar", color = TextoNoVerde)
+                    Text(if (estado.cadastro) "Registrar" else "Entrar", color = TextoNoVerde)
                 }
             }
             TextButton(
                 onClick = { modelo.aoIntent(LoginIntent.Alternar) },
                 modifier = Modifier.align(Alignment.CenterHorizontally).pointerHoverIcon(PointerIcon.Hand),
             ) {
-                Text(if (estado.cadastro) "Já tenho conta" else "Criar uma conta", color = Texto)
+                Text(if (estado.cadastro) "Ir para o login" else "Ir para o registro", color = Texto)
             }
         }
     }

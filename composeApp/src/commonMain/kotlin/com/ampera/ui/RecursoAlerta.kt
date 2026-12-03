@@ -2,6 +2,7 @@ package com.ampera.ui
 
 import com.ampera.dados.AlertaForm
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.alerta.RepositorioRemoto
 
 internal val grandezas = listOf("POTENCIA" to "Potência (W)", "TENSAO" to "Tensão (V)", "CORRENTE" to "Corrente (A)")
 
@@ -21,7 +22,7 @@ internal fun recursoAlerta(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { catalogo -> primeiro("dispositivoId", catalogo.dispositivos) + mapOf("grandeza" to "POTENCIA", "ativo" to "true") },
     listar = { catalogo ->
-        repo.listarAlertas().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 it.mensagem,
@@ -50,7 +51,7 @@ internal fun recursoAlerta(repo: AmperaRepositorio) = recurso(
             valores.texto("mensagem", "Mensagem"),
             valores.booleano("ativo"),
         )
-        if (id == null) repo.criarAlerta(form) else repo.atualizarAlerta(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirAlerta(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

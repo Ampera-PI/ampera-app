@@ -1,6 +1,7 @@
 package com.ampera.ui
 
 import com.ampera.dados.AmperaRepositorio
+import com.ampera.dados.residencia.RepositorioRemoto
 import com.ampera.dados.ResidenciaForm
 
 internal fun recursoResidencia(repo: AmperaRepositorio) = recurso(
@@ -18,7 +19,7 @@ internal fun recursoResidencia(repo: AmperaRepositorio) = recurso(
     },
     iniciais = { mapOf("numeroMoradores" to "1") },
     listar = {
-        repo.listarResidencias().map {
+        RepositorioRemoto(repo).listar().map {
             ItemLista(
                 it.id,
                 it.nome,
@@ -41,7 +42,7 @@ internal fun recursoResidencia(repo: AmperaRepositorio) = recurso(
             valores.numero("areaM2"),
             valores.inteiro("numeroMoradores", 1),
         )
-        if (id == null) repo.criarResidencia(form) else repo.atualizarResidencia(id, form)
+        if (id == null) RepositorioRemoto(repo).criar(form) else RepositorioRemoto(repo).atualizar(id, form)
     },
-    excluir = { repo.excluirResidencia(it) },
+    excluir = { RepositorioRemoto(repo).apagar(it) },
 )

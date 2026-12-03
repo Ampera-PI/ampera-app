@@ -44,6 +44,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.lifecycle.viewmodel)
+            implementation(libs.navigation3.ui)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)

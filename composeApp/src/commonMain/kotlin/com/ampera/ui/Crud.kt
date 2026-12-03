@@ -153,7 +153,10 @@ sealed interface CrudIntent {
     data object Fechar : CrudIntent
 }
 
-class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
+class CrudViewModel(
+    private val repositorio: AmperaRepositorio,
+    private val navegacao: androidx.navigation3.runtime.NavBackStack<androidx.navigation3.runtime.NavKey>,
+) : ViewModel() {
     private val estadosDaEntidade = EstadosDaEntidade(repositorio)
     private val _estado = MutableStateFlow(CrudEstado())
     val estado: StateFlow<CrudEstado> = _estado
@@ -163,25 +166,48 @@ class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
         when (intent) {
             is CrudIntent.Abrir -> {
                 cliente = intent.cliente
-                _estado.value = CrudEstado(recurso = intent.cliente.titulo)
-                recarregar()
+                if (cliente?.titulo == intent.cliente.titulo && _estado.value.recurso == intent.cliente.titulo) {
+                    cliente = intent.cliente
+                } else {
+                    fecharFormulario()
+                    cliente = intent.cliente
+                    _estado.value = CrudEstado(recurso = intent.cliente.titulo)
+                    recarregar()
+                }
             }
-            CrudIntent.Novo -> _estado.update {
-                it.copy(formulario = true, editandoId = null, valores = cliente?.iniciais(it.catalogo).orEmpty(), erro = null, aviso = null)
-            }
-            is CrudIntent.Editar -> _estado.update {
-                it.copy(formulario = true, editandoId = intent.item.id, valores = intent.item.valores, erro = null, aviso = null)
-            }
-            is CrudIntent.Alterar -> _estado.update { it.copy(valores = it.valores + (intent.chave to intent.valor)) }
-            CrudIntent.Salvar -> executar("Registro salvo") { atual, estado -> atual.salvar(estado.editandoId, estado.valores) }
-            CrudIntent.Limpar -> {
+            CrudIntent.Novo -> {
+                val iniciais = cliente?.iniciais(_estado.value.catalogo).orEmpty()
                 estadosDaEntidade.limpar(cliente?.titulo)
-                _estado.update { it.copy(valores = camposLimpos(it), erro = null, aviso = null) }
+                estadosDaEntidade.aplicar(cliente?.titulo, iniciais)
+                abrirFormulario()
+                _estado.update { it.copy(formulario = true, editandoId = null, valores = iniciais, erro = null, aviso = null) }
+            }
+            is CrudIntent.Editar -> {
+                estadosDaEntidade.aplicar(cliente?.titulo, intent.item.valores)
+                abrirFormulario()
+                _estado.update { it.copy(formulario = true, editandoId = intent.item.id, valores = intent.item.valores, erro = null, aviso = null) }
+            }
+            is CrudIntent.Alterar -> {
+                estadosDaEntidade.definir(cliente?.titulo, intent.chave, intent.valor)
+                _estado.update { it.copy(valores = it.valores + (intent.chave to intent.valor)) }
+            }
+            CrudIntent.Salvar -> executar("Registro salvo") { atual, estado ->
+                estadosDaEntidade.aplicar(atual.titulo, estado.valores)
+                atual.salvar(estado.editandoId, estado.valores)
+            }
+            CrudIntent.Limpar -> {
+                val limpos = camposLimpos(_estado.value)
+                estadosDaEntidade.limpar(cliente?.titulo)
+                estadosDaEntidade.aplicar(cliente?.titulo, limpos)
+                _estado.update { it.copy(valores = limpos, erro = null, aviso = null) }
             }
             CrudIntent.Extra -> executar("Relatório gerado com previsão") { atual, estado -> atual.extra(estado.valores) }
             is CrudIntent.PedirExclusao -> _estado.update { it.copy(confirmarExclusao = intent.item) }
             CrudIntent.ConfirmarExclusao -> excluir()
-            CrudIntent.Fechar -> _estado.update { it.copy(formulario = false, confirmarExclusao = null, erro = null) }
+            CrudIntent.Fechar -> {
+                fecharFormulario()
+                _estado.update { it.copy(formulario = false, confirmarExclusao = null, erro = null) }
+            }
         }
     }
 
@@ -227,6 +253,7 @@ class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
             _estado.update { it.copy(salvando = true, erro = null) }
             try {
                 acao(atual, estado)
+                fecharFormulario()
                 _estado.update { it.copy(formulario = false, salvando = false, aviso = aviso) }
                 recarregar()
             } catch (erro: ErroAmpera) {
@@ -237,11 +264,20 @@ class CrudViewModel(private val repositorio: AmperaRepositorio) : ViewModel() {
         }
     }
 
+    private fun abrirFormulario() {
+        if (navegacao.lastOrNull() !is Rota.Formulario) navegacao.add(Rota.Formulario)
+    }
+
+    private fun fecharFormulario() {
+        if (navegacao.lastOrNull() is Rota.Formulario) navegacao.removeLastOrNull()
+    }
+
     private fun excluir() {
         val atual = cliente ?: return
         val item = _estado.value.confirmarExclusao ?: return
         viewModelScope.launch {
             try {
+                estadosDaEntidade.aplicar(atual.titulo, item.valores)
                 atual.excluir(item.id)
                 _estado.update { it.copy(confirmarExclusao = null, aviso = "Registro excluído") }
                 recarregar()

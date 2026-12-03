@@ -47,6 +47,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -240,7 +243,9 @@ private fun CampoLogin(rotulo: String, valor: String, senha: Boolean = false, on
 @Composable
 private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
     val painel = remember { PainelViewModel(api) }
-    val crud = remember { CrudViewModel(api) }
+    val secoesPilha = rememberNavBackStack(configuracaoDaPilha, Rota.Painel)
+    val formularios = rememberNavBackStack(configuracaoDaPilha, Rota.Lista)
+    val crud = remember { CrudViewModel(api, formularios) }
     val secoes = remember {
         mapOf(
             Aba.CASA to recursosCasa(api),
@@ -249,30 +254,78 @@ private fun Shell(api: AmperaRepositorio, aoSair: () -> Unit) {
             Aba.CONTA to recursosConta(api),
         )
     }
-    var aba by remember { mutableStateOf(Aba.PAINEL) }
     val escolhidos = remember { mutableStateOf(secoes.mapValues { it.value.first() }) }
+    val aba = (secoesPilha.lastOrNull() as? Rota)?.aba() ?: Aba.PAINEL
+    val irPara: (Aba) -> Unit = { destino ->
+        secoesPilha.clear()
+        secoesPilha.add(destino.rota())
+        formularios.clear()
+        formularios.add(Rota.Lista)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largo = maxWidth >= 840.dp
         Row(Modifier.fillMaxSize()) {
-            if (largo) Trilho(aba, aoSair) { aba = it }
+            if (largo) Trilho(aba, aoSair, irPara)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (aba) {
-                        Aba.PAINEL -> PainelTela(painel, largo, if (largo) null else aoSair)
-                        else -> {
-                            val opcoes = secoes.getValue(aba)
-                            val atual = escolhidos.value.getValue(aba)
-                            Column(Modifier.fillMaxSize()) {
-                                SeletorRecurso(opcoes, atual.titulo) { escolhidos.value = escolhidos.value + (aba to it) }
-                                CrudTela(crud, atual, largo)
-                            }
-                        }
-                    }
+                    NavDisplay(
+                        backStack = secoesPilha,
+                        onBack = { if (secoesPilha.size > 1) secoesPilha.removeLastOrNull() },
+                        entryProvider = entryProvider {
+                            entry<Rota.Painel> { PainelTela(painel, largo, if (largo) null else aoSair) }
+                            entry<Rota.Casa> { Cadastro(Aba.CASA, secoes, escolhidos, crud, formularios, largo) }
+                            entry<Rota.Energia> { Cadastro(Aba.ENERGIA, secoes, escolhidos, crud, formularios, largo) }
+                            entry<Rota.Alertas> { Cadastro(Aba.ALERTAS, secoes, escolhidos, crud, formularios, largo) }
+                            entry<Rota.Conta> { Cadastro(Aba.CONTA, secoes, escolhidos, crud, formularios, largo) }
+                        },
+                    )
                 }
-                if (!largo) Barra(aba) { aba = it }
+                if (!largo) Barra(aba, irPara)
             }
         }
     }
+}
+
+@Composable
+private fun Cadastro(
+    aba: Aba,
+    secoes: Map<Aba, List<ClienteRecurso>>,
+    escolhidos: androidx.compose.runtime.MutableState<Map<Aba, ClienteRecurso>>,
+    crud: CrudViewModel,
+    formularios: androidx.navigation3.runtime.NavBackStack<androidx.navigation3.runtime.NavKey>,
+    largo: Boolean,
+) {
+    val opcoes = secoes.getValue(aba)
+    val atual = escolhidos.value.getValue(aba)
+    Column(Modifier.fillMaxSize()) {
+        SeletorRecurso(opcoes, atual.titulo) { escolhidos.value = escolhidos.value + (aba to it) }
+        NavDisplay(
+            backStack = formularios,
+            onBack = { crud.aoIntent(CrudIntent.Fechar) },
+            entryProvider = entryProvider {
+                entry<Rota.Lista> { CrudTela(crud, atual, largo) }
+                entry<Rota.Formulario> { CrudTela(crud, atual, largo) }
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+    }
+}
+
+private fun Aba.rota(): Rota = when (this) {
+    Aba.PAINEL -> Rota.Painel
+    Aba.CASA -> Rota.Casa
+    Aba.ENERGIA -> Rota.Energia
+    Aba.ALERTAS -> Rota.Alertas
+    Aba.CONTA -> Rota.Conta
+}
+
+private fun Rota.aba(): Aba? = when (this) {
+    Rota.Painel -> Aba.PAINEL
+    Rota.Casa -> Aba.CASA
+    Rota.Energia -> Aba.ENERGIA
+    Rota.Alertas -> Aba.ALERTAS
+    Rota.Conta -> Aba.CONTA
+    Rota.Lista, Rota.Formulario -> null
 }
 
 @Composable
